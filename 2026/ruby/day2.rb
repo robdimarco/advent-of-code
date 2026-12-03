@@ -26,17 +26,16 @@ def part1(data)
 end
 
 def part2(data)
-  chars = data.chars
+  chars = data.chars.reduce(Hash.new(0)) {|acc, c| acc[c] += 1; acc }
   pos = 0
   steps = 0
 
   while chars.any? do
-    uchars = chars.uniq
-    uc = uchars.max_by {|c| distance(pos, EXAMPLE.index(c))}
+    uc = chars.keys.max_by {|c| distance(pos, EXAMPLE.index(c))}
     steps += distance(pos, EXAMPLE.index(uc))
     pos = EXAMPLE.index(uc)
-    rejected = false
-    chars = chars.reject {|c| if !rejected && c == uc; rejected = true; end  }
+    chars[uc] -= 1
+    chars.delete(uc) if chars[uc] == 0
   end
 
   steps
