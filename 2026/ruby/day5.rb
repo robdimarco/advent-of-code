@@ -24,6 +24,7 @@ def transform(val)
     raise 'doh'
   end
 end
+
 require 'set'
 def part1(data)
   instructions = data.scan(/\[[^\]]+\]/).map{|s|s.delete('[]')}.map{|instr| transform(instr)}
@@ -40,6 +41,21 @@ def part1(data)
 end
 
 def part2(data)
+  instructions = data.scan(/\[[^\]]+\]/).map{|s|s.delete('[]')}.map{|instr| transform(instr)}
+  todo = ["0"]
+  vals = Set.new
+  vals.add(0)
+  while todo.any?
+    n = todo.shift
+    instructions.each do |instr|
+      new_val = instr.call(n.to_s).to_i
+      next if new_val >= 10_000
+      next if vals.include?(new_val)
+      vals.add(new_val)
+      todo << new_val
+    end
+  end
+  vals.to_a.sort
 end
 # puts transform("9").call("0")
 # puts transform("*9").call("0")
@@ -49,3 +65,5 @@ end
 
 puts part1(TEST_DATA).sum
 puts part1(REAL_DATA).sum
+puts part2(TEST_DATA).sum
+puts part2(REAL_DATA).sum
