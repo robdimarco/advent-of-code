@@ -4,20 +4,25 @@ Password start: 60
 Password length: 8
 DATA
 REAL_DATA = File.read('day8.txt').lines.map(&:strip)
-
-# def letter(seed: str, p: int) -> str:
-#     """Get letter."""
-#     while p >= len(seed):
-#         q = p - len(seed)
-#         k = (math.isqrt(8 * q + 1) - 1) // 2
-#         p = 2 * k - (q - k * (k + 1) // 2)
-#     return seed[p]
+# 1->1  0
+# 2->3  1,2
+# 3->6  3,4,5
+# 4->10 6,7,8,9
 def letter(seed, pos)
   while pos >= seed.size do
-    q = pos - seed.size # distance to get to the position we want
-    k = (((8*q+1)**0.5).floor - 1) / 2 # q <= k*(k+1)/2 => 0 <= k^2 + k - 2q, (-1 +/- sqrt(1 + 8q))/2
+    # position in the added characters we are interested in
+    q = pos - seed.size                
+    # For each kth addition of characters, the total added string has a length of k(k+1)/2
+    # So if we are at position q, we can figure out what is the k-th value that added the string here.
+    # We know that q is somewhere between position (k-1)*k/2 <= q < (k+1)*k/2 (e.g. at pos 0, k == 1, at pos 1,2, k == 2)
+    #   Why floor... we know (8*q+1)**0.5).floor must be a integer, 
+    #   and subbing in the range of k we can see the floor of that always reduces down to k
+    # Now, we have to track back to the previous position. We start from 2k and work backwards the number of characters from the start
+    # So, the previous position is in a range of 2k numbers, and we need to subtract back based on our offset
+
+  
+    k = (((8*q+1)**0.5).floor - 1) / 2
     pos = 2 * k - (q - (k * (k + 1)/2))
-    # puts "q: #{q} k: #{k} pos: #{pos}"
   end
   seed[pos]
 end
@@ -26,13 +31,6 @@ def algo(seed, start, length)
   (0...length).map do |n|
     letter(seed, start+n)
   end.join
-  # loop do
-  #   rv += rv[(n-1)...(n+n-1)].reverse
-  #   break if rv.length > start + length
-  #   n += 1
-  # end
-  # require 'debug'
-  # debugger
 end
 
 def part1(data)
