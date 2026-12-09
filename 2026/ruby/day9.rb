@@ -209,7 +209,7 @@ def fill_board(data)
         # puts "setting #{npos} to #{t}" if rand(100) == 0
         dc = dot_count - 1
         to_check.push([nboard, npos, dc], -dc)
-        puts "\n"+ nboard.map(&:join).join("\n") if rand(10_00) == 0
+        puts "\n"+ nboard.map(&:join).join("\n") if rand(5_00) == 0
       end
     end
   end
