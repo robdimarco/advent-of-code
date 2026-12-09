@@ -49,7 +49,8 @@ def calculate_board(data)
   end
   rv
 end
-VALID_IF = {
+
+VALID_MOVES = {
   "|" => [-1i, 1i],
   "-" => [-1,  1],
   "F" => [1i,  1],
@@ -58,36 +59,75 @@ VALID_IF = {
   "J" => [-1, -1i],
 }
 
-def invalid?(npos, data)
-  npos.real < 0 || npos.imag < 0 || npos.real >= data[0].size || npos.imag >= data.size 
+def invalid?(data, pos)
+  pos.imag < 0 || pos.imag >= data.size || pos.real < 0 || pos.real >= data[pos.imag].size
 end
+# require 'debug'
+# def valid_change?(data, pos, val)
+#   VALID_MOVES[val].all? do |delta|
+#     npos = pos + delta
+#     return false if invalid?(data, npos)
+#     nval = data[npos.imag][npos.real]
+#     VALID_MOVES[nval].any? {|nd| nd == -delta}
+#   end
+# end
+MOVES = [1, -1, 1i, -1i]
+require 'debug'
+def transitions(data, pos, allow_to_dot)
+  v = v(data, pos)
+  return [] unless v == "."
+  must = []
+  blocked = []
 
-def get_connectors(pos, data)
-  connectors = {}
-  [1, -1, 1i, -1i].each do |delta|
+  MOVES.each do |delta|
     npos = pos + delta
-    next if invalid?(npos, data)
-    nval = data[npos.imag][npos.real]
-    connectors[delta] = [npos, nval] if nval != "#" && (nval == "." || VALID_IF[nval].any?{|n| n == -delta})
+    if invalid?(data, npos) || data[npos.imag][npos.real] == "#"
+      blocked.push(delta) 
+    else 
+      nv = data[npos.imag][npos.real]
+      if VALID_MOVES[nv]
+        if VALID_MOVES[nv].include?(-delta)
+          must.push(delta)
+        else
+          blocked.push(delta)
+        end
+      end
+    end
   end
-  connectors
+
+  # raise "Too many must #{must} #{pos} #{data}" if must.size > 2
+  # raise "Too many blocked #{blocked} #{pos}\n#{data.map(&:join).join("\n")}" if blocked.size > 2
+  return [move_from_deltas(must)] if must.size == 2
+  moves = MOVES - blocked
+  return [move_from_deltas(moves)] if moves.size == 2
+
+  return [] unless allow_to_dot
+  VALID_MOVES.keys.select {|k| (VALID_MOVES[k] & blocked).empty? && (must.empty? || (VALID_MOVES[k] & must) == must) }
 end
 
-def make_required_connections(data)
-  loop do 
-    changed = false
-    data.size.times do |y|
-      data[y].size.times do |x|
-        pos = x + 1i*y
-        next unless data[pos.imag][pos.real] == "."
-        # puts "Checking #{pos}"
-        connectors = get_connectors(pos, data)
+def move_available?(board)
+  board.each_with_index do |row, y|
+    row.each_with_index do |val, x|
+      return false if val == "." && transitions(board, x + 1i * y, true).empty?
+    end
+  end
+  true
+end
 
-        change = VALID_IF.keys.select {|k| connectors.keys.size == 2 && (connectors.keys & VALID_IF[k]).size == 2}[0]
-        change = VALID_IF.keys.select {|k| (connectors.keys.select{|kk|connectors[kk][1] != "." } & VALID_IF[k]).size == 2}[0] if !change
-        if change
+def move_from_deltas(deltas)
+  VALID_MOVES.keys.select{|k| (VALID_MOVES[k] & deltas).size == 2}.first
+end
+
+def force_board(data)
+  loop do
+    changed = false
+    data.each_with_index do |r, y|
+      r.each_with_index do |v, x|
+        pos = x + 1i * y
+        t = transitions(data, pos, false)
+        if t.size == 1
           changed = true
-          data[pos.imag][pos.real] = change
+          data[y][x] = t[0][0]
         end
       end
     end
@@ -96,74 +136,91 @@ def make_required_connections(data)
   data
 end
 
-def dot_count(data)
-  data.sum {|row| row.sum {|v| v == "." ? 1 : 0}}
+def part1(data)
+  data = force_board(data)
+  # puts data.map{|r| r.join}.join("\n")
+  # puts
+  calculate_board(data)
+end
+def trace?(val)
+  VALID_MOVES.keys.include?(val)
 end
 
-def end_of_circuit(board)
-  # pos = nil
-  # board.each_with_index do |r, y|
-  #   r.each_with_index do |c, x|
-  #     pos ||= x + 1*y unless c == "#" || c == "."
-  #   end
-  # end
-  # return nil if pos.nil?
-  # loop do
-  #   deltas = VALID_IF[c]    
-  # end
-end
+require 'debug'
+require 'algorithms'
 
-def fill_out_board(data)
-  require 'algorithms'
-  to_check = Containers::PriorityQueue.new
-  to_check.push(data, 0)
-
-  unless to_check.empty?
-    board = to_check.pop
-    pos = end_of_circuit(board)
-    debugger
-    return board if pos.nil?
-    npos = VALID_IF[board[pos.imag][pos.real]].map {|d| pos + d}.reject{|npos| invalid?(npos, board)}.first
-    possible_connections(board, npos) do |conn|
-      to_check.add(make_conn(board, conn, npos))
+def start(data)
+  data.each_with_index do |r, y| 
+    r.each_with_index do |c, x| 
+      return x + 1i*y if trace?(c)
     end
   end
 end
-require 'debug'
-def possible_connections(board, pos)
-  val = board[pos.imag][pos.real]
-  return [] unless val == "."
+def v(data, pos)
+  data[pos.imag][pos.real]
+end
+
+def walk(board, pos)
+  visited = [pos]
+  to_check = [pos]
+
   rv = []
-  VALID_IF.each do |k, deltas|
-    can_connect = deltas.all? do |delta|
-      debugger
-      npos = pos+delta
-      next false if invalid?(npos, board)
-      nval = board[npos.imag][npos.real]
-      next true if nval == "."
-      next false if nval == "#"
-      VALID_IF[nval].include?{|nd| nd == -delta }
+  while to_check.any? do
+    pos = to_check.shift
+    val =v(board, pos)
+    VALID_MOVES[val].each do |d|
+      npos = pos + d
+      next if visited.include?(npos)
+      visited.push(npos)
+      m = v(board, npos)
+
+      if m == "."
+        rv.push(npos)
+      else
+        to_check.push(npos)
+      end
     end
-    rv.push(k) if can_connect
   end
   rv
 end
-
-def make_conn(board, conn, pos)
-  nboard = board.map{|r|r.dup}
-  nboard[npos.imag][npos.real] = conn
-  nboard
-end
-
-def part1(data)
-  make_required_connections(data)
-  calculate_board(data)
+require 'set'
+def fill_board(data)
+  # find starting point (e.g. a connection)
+  # from starting point walk to next "."
+  # find all valid tranisitions at that dot
+  # check all transitions for that dot
+  # Done when dot count is 0
+  to_check = Containers::PriorityQueue.new
+  to_check.push([data, start(data), data.sum{|r|r.sum{|c| c == "." ? 1 : 0}}], 0)
+  checked = Set.new
+  until to_check.empty? do
+    board, pos, dot_count = to_check.pop
+    # deltas = VALID_MOVES[val]
+    # debugger
+    next if checked.include?(board)
+    return board if dot_count == 0
+    checked.add(board)
+    next_pos = walk(board, pos)
+    next_pos.each do |npos|
+      transitions(board, npos, true).each do |t|
+        nboard = board.map{|r|r.dup}
+        nboard[npos.imag][npos.real] = t
+        next unless move_available?(board)
+        # puts "setting #{npos} to #{t}" if rand(100) == 0
+        dc = dot_count - 1
+        to_check.push([nboard, npos, dc], -dc)
+        puts "\n"+ nboard.map(&:join).join("\n") if rand(10_00) == 0
+      end
+    end
+  end
+  raise "nothing burger"
 end
 
 def part2(data)
-  make_required_connections(data)
-  data = fill_out_board(data)
-  calculate_board(data)
+  board = fill_board(data)
+  puts board.map(&:join).join("\n")
+  puts
+  calculate_board(board)
 end
 
 unless ARGV.include?("2")
